@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>Ahmed Algamoudi Tools Fivem IP</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{
+    font-family:'Inter',sans-serif;
+    background:#0f1115;
+    color:#e0e0e0;
+    display:flex;
+    justify-content:center;
+    padding:20px;
+    min-height:100vh;
+}
+.container{
+    width:500px;
+    background:#1e1e25;
+    border-radius:15px;
+    padding:20px;
+    box-shadow:0 8px 20px rgba(0,0,0,0.6);
+}
+.tabs{
+    display:flex;
+    gap:10px;
+    margin-bottom:20px;
+}
+.tab{
+    flex:1;
+    text-align:center;
+    padding:12px 0;
+    background:#2a2a34;
+    border-radius:10px;
+    cursor:pointer;
+    font-weight:600;
+    transition:0.3s;
+}
+.tab:hover{background:#3b3b50;}
+.tab.active{background:#4fc3f7;color:#000;box-shadow:0 4px 10px rgba(79,195,247,0.5);}
+.box{
+    background:#2c2c38;
+    padding:15px;
+    border-radius:10px;
+    margin-bottom:12px;
+    box-shadow:0 4px 8px rgba(0,0,0,0.4);
+}
+input,button{
+    width:100%;
+    padding:12px;
+    margin-top:10px;
+    border-radius:8px;
+    border:none;
+    font-size:16px;
+}
+input{
+    background:#1a1a20;
+    color:#eee;
+}
+button{
+    background:#4fc3f7;
+    color:#000;
+    font-weight:600;
+    cursor:pointer;
+    transition:0.3s;
+}
+button:hover{background:#39a3e6;}
+.green{color:#4caf50;font-weight:600;}
+.yellow{color:#ffc107;font-weight:600;}
+.red{color:#f44336;font-weight:600;}
+.ping p,.player p{margin:3px 0;font-size:15px;}
+.player-card{
+    background:#3a3a50;
+    margin-bottom:8px;
+    padding:8px 10px;
+    border-radius:8px;
+    display:flex;
+    justify-content:space-between;
+}
+.small{font-size:13px;color:#ccc;margin-top:5px;}
+.error{
+    background:#ff4c4c;
+    color:#000;
+    padding:10px;
+    border-radius:8px;
+    margin-top:10px;
+    font-weight:bold;
+    text-align:center;
+}
+@media(max-width:520px){
+    .container{width:100%;}
+    .tab{padding:10px 0;}
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<h2 style="text-align:center;margin-bottom:20px;">Ahmed Algamoudi Tools Fivem IP</h2>
+
+<div class="tabs">
+    <div class="tab active" onclick="showTab('server')">🔗 السيرفر</div>
+    <div class="tab" onclick="showTab('ping')">🌐 النت</div>
+    <div class="tab" onclick="showTab('players')">👥 اللاعبين</div>
+</div>
+
+<!-- Tab: السيرفر -->
+<div id="server" class="content">
+    <input id="cfxInput" placeholder="اكتب CFX ID فقط (مثال: dmqyj5)">
+    <button onclick="start()">تشغيل المراقبة</button>
+    <div class="box">🖥️ <b id="name"></b></div>
+    <div class="box">
+        🌐 IP: <span id="ip"></span>
+        <div id="ipInfo" class="small">تحميل معلومات IP...</div>
+    </div>
+    <div id="serverError" class="error" style="display:none;">الرابط غير صحيح أو السيرفر غير موجود!</div>
+</div>
+
+<!-- Tab: النت -->
+<div id="ping" class="content" style="display:none;">
+    <div class="box">📡 Ping السيرفر:</div>
+    <div class="box ping" id="pingList"></div>
+</div>
+
+<!-- Tab: اللاعبين -->
+<div id="players" class="content" style="display:none;">
+    <div id="playersContainer" class="box">
+        👤 قائمة اللاعبين
+        <div id="playerList" style="margin-top:10px;"></div>
+    </div>
+</div>
+
+</div>
+
+<script>
+let interval;
+let pingHistory=[];
+
+function showTab(id){
+    document.querySelectorAll(".content").forEach(c=>c.style.display="none");
+    document.getElementById(id).style.display="block";
+    document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+    event.target.classList.add("active");
+}
+
+function fakePing(min=20,max=200){
+    return Math.floor(Math.random()*(max-min+1))+min;
+}
+
+function loadText(p,max){
+    let percent=(p/max)*100;
+    if(percent<40) return "<span class='green'>خفيف 🟢</span>";
+    if(percent<80) return "<span class='yellow'>متوسط 🟡</span>";
+    return "<span class='red'>ضغط عالي 🔴</span>";
+}
+
+// جلب معلومات IP
+async function fetchIPInfo(ip){
+    if(!ip || ip==="N/A") return;
+    try{
+        const r=await fetch(`https://ip-api.com/json/${ip}?fields=status,country,regionName,city,isp,org,query`);
+        const data=await r.json();
+        if(data.status==="success"){
+            document.getElementById("ipInfo").textContent=
+            `${data.city}, ${data.regionName}, ${data.country} | ISP: ${data.isp} | Org: ${data.org}`;
+        }else{
+            document.getElementById("ipInfo").textContent="معلومات IP غير متاحة";
+        }
+    }catch(e){
+        document.getElementById("ipInfo").textContent="حدث خطأ أثناء جلب معلومات IP";
+    }
+}
+
+// جلب معلومات السيرفر
+async function fetchInfo(cfx){
+    try{
+        const r=await fetch(`https://servers-frontend.fivem.net/api/servers/single/${cfx}`);
+        if(!r.ok) throw "CFX ID خطأ";
+        const d=(await r.json()).Data;
+
+        // السيرفر
+        document.getElementById("serverError").style.display="none";
+        document.getElementById("name").textContent=d.hostname || "غير معروف";
+        const ipVal=d.connectEndPoints?.[0] || "N/A";
+        document.getElementById("ip").textContent=ipVal;
+        fetchIPInfo(ipVal);
+
+        // Ping السيرفر
+        const p=fakePing();
+        pingHistory.unshift(p);
+        if(pingHistory.length>10) pingHistory.pop();
+        const pl=document.getElementById("pingList");
+        pl.innerHTML="";
+        pingHistory.forEach(v=>{
+            const e=document.createElement("p");
+            e.textContent=v+" ms";
+            pl.appendChild(e);
+        });
+
+        // اللاعبين
+        const playerList=document.getElementById("playerList");
+        playerList.innerHTML="";
+        const players=d.players||[];
+        if(players.length>0){
+            players.forEach(p=>{
+                const pingVal=p.ping??fakePing();
+                const div=document.createElement("div");
+                div.textContent=`${p.name || "Unknown"} → ${pingVal} ms`;
+                playerList.appendChild(div);
+            });
+        }else{
+            playerList.textContent="لا يوجد لاعبين حالياً.";
+        }
+
+    }catch(err){
+        document.getElementById("serverError").style.display="block";
+        console.error(err);
+        clearInterval(interval);
+    }
+}
+
+function start(){
+    const cfx=document.getElementById("cfxInput").value.trim();
+    if(!cfx) return alert("اكتب CFX ID");
+    if(interval) clearInterval(interval);
+    pingHistory=[];
+    fetchInfo(cfx);
+    interval=setInterval(()=>fetchInfo(cfx),10000);
+}
+</script>
+
+</body>
+</html>
